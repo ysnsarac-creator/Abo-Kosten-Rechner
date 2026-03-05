@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Abo-Kosten Rechner</title>
+  <style>
+    body{font-family:system-ui;margin:24px;max-width:980px}
+    .box{border:1px solid #e5e5e5;border-radius:16px;padding:16px;margin-bottom:16px}
+    table{width:100%;border-collapse:collapse}
+    th,td{padding:10px;border-bottom:1px solid #eee;text-align:left}
+    input,select{padding:8px;border:1px solid #ccc;border-radius:10px;width:100%}
+    button{padding:10px 14px;border:0;border-radius:12px;cursor:pointer}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .kpi{font-size:18px;margin:6px 0}
+    .muted{color:#666;font-size:13px}
+  </style>
+</head>
+<body>
+  <h1>Abo-Kosten Rechner</h1>
+  <p class="muted">Trage deine Abos ein. Der Rechner summiert Monats- und Jahreskosten.</p>
+
+  <div class="box">
+    <div class="row">
+      <button id="add">+ Abo hinzufügen</button>
+      <button id="clear">Alles löschen</button>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Service</th>
+          <th>Kategorie</th>
+          <th>Kosten</th>
+          <th>Rhythmus</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+
+  <div class="box">
+    <h2>Ergebnis</h2>
+    <div class="kpi" id="month">Monatlich: –</div>
+    <div class="kpi" id="year">Jährlich: –</div>
+    <div class="muted" id="tip"></div>
+  </div>
+
+<script>
+  const rowsEl = document.getElementById("rows");
+  const euro = (n) => new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(n);
+
+  const defaultRow = () => ({service:"", cat:"", price:0, cycle:"monthly"});
+
+  let data = [
+    {service:"Netflix", cat:"Streaming", price:13.99, cycle:"monthly"},
+    {service:"Spotify", cat:"Musik", price:10.99, cycle:"monthly"}
+  ];
+
+  function cycleToMonthly(price, cycle){
+    if (!price) return 0;
+    switch(cycle){
+      case "weekly": return price * 4.345;  // Ø Wochen/Monat
+      case "monthly": return price;
+      case "quarterly": return price / 3;
+      case "yearly": return price / 12;
+      default: return price;
+    }
+  }
+
+  function render(){
+    rowsEl.innerHTML = "";
+    data.forEach((r, idx) => {
+      const tr = document.createElement("tr");
+
+      tr.innerHTML = `
+        <td><input value="${escapeHtml(r.service)}" data-k="service" data-i="${idx}" placeholder="z. B. Adobe"/></td>
+        <td><input value="${escapeHtml(r.cat)}" data-k="cat" data-i="${idx}" placeholder="z. B. Software"/></td>
+        <td><input type="number" min="0" step="0.01" value="${Number(r.price)||0}" data-k="price" data-i="${idx}"/></td>
+        <td>
+          <select data-k="cycle" data-i="${idx}">
+            <option value="weekly" ${r.cycle==="weekly"?"selected":""}>wöchentlich</option>
+            <option value="monthly" ${r.cycle==="monthly"?"selected":""}>monatlich</option>
+            <option value="quarterly" ${r.cycle==="quarterly"?"selected":""}>vierteljährlich</option>
+            <option value="yearly" ${r.cycle==="yearly"?"selected":""}>jährlich</option>
+          </select>
+        </td>
+        <td><button data-del="${idx}">Entfernen</button></td>
+      `;
+      rowsEl.appendChild(tr);
+    });
+
+    recalc();
+  }
+
+  function recalc(){
+    const monthly = data.reduce((sum, r) => sum + cycleToMonthly(Number(r.price||0), r.cycle), 0);
+    const yearly = monthly * 12;
+
+    document.getElementById("month").textContent = `Monatlich: ${euro(monthly)}`;
+    document.getElementById("year").textContent = `Jährlich: ${euro(yearly)}`;
+
+    let tip = "";
+    if (yearly >= 1000) tip = "Tipp: Prüfe die Top-3 teuersten Abos. Oft reicht Kündigen oder auf Jahresrabatte umstellen.";
+    else if (yearly >= 400) tip = "Tipp: Viele sparen schnell 10–20% durch Kündigen seltener genutzter Abos.";
+    else tip = "Sieht überschaubar aus. Achte auf Test-Abos, die automatisch verlängern.";
+    document.getElementById("tip").textContent = tip;
+  }
+
+  rowsEl.addEventListener("input", (e) => {
+    const i = e.target.dataset.i;
+    const k = e.target.dataset.k;
+    if (i === undefined || !k) return;
+    if (k === "price") data[i][k] = Number(e.target.value || 0);
+    else data[i][k] = e.target.value;
+    recalc();
+  });
+
+  rowsEl.addEventListener("click", (e) => {
+    const del = e.target.dataset.del;
+    if (del !== undefined) {
+      data.splice(Number(del), 1);
+      render();
+    }
+  });
+
+  document.getElementById("add").addEventListener("click", () => {
+    data.push(defaultRow());
+    render();
+  });
+
+  document.getElementById("clear").addEventListener("click", () => {
+    data = [];
+    render();
+  });
+
+  function escapeHtml(str){
+    return String(str||"")
+      .replaceAll("&","&amp;")
+      .replaceAll("<","&lt;")
+      .replaceAll(">","&gt;")
+      .replaceAll('"',"&quot;")
+      .replaceAll("'","&#039;");
+  }
+
+  render();
+</script>
+</body>
+</html>
